@@ -1,27 +1,30 @@
 $ErrorActionPreference = 'Stop'
 $dest = if ($env:PYBE_INSTALL_DIR) { $env:PYBE_INSTALL_DIR } else { Join-Path $HOME 'Pybe-PA' }
-if (Test-Path $dest) { throw "Install folder already exists: $dest. Use its launch script, or choose another PYBE_INSTALL_DIR." }
-if (-not (Get-Command py -ErrorAction SilentlyContinue)) { throw 'Install Python 3.9+ with the Python launcher from https://www.python.org/downloads/windows/, then rerun.' }
-& py -3 -c 'import sys; assert sys.version_info >= (3,9), "Python 3.9+ required"'
-if ($LASTEXITCODE -ne 0) { throw 'Python 3.9+ is required.' }
+if (Test-Path $dest) { throw "Install folder already exists: $dest. Open your existing Pybe-PA.exe, or select a new PYBE_INSTALL_DIR." }
+$release = 'https://github.com/DOVEPCDIABLE/Pybe-PA/releases/download/desktop-preview'
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $temp | Out-Null
 try {
-    Invoke-WebRequest -UseBasicParsing 'https://github.com/DOVEPCDIABLE/Pybe-PA/archive/refs/heads/main.zip' -OutFile "$temp\source.zip"
-    Expand-Archive "$temp\source.zip" -DestinationPath "$temp\source"
-    Move-Item "$temp\source\Pybe-PA-main" $dest
-} finally { Remove-Item -Recurse -Force $temp }
-if (Get-Command ollama -ErrorAction SilentlyContinue) {
-    $ready = $false
-    try { Invoke-RestMethod 'http://127.0.0.1:11434/api/tags' -TimeoutSec 3 | Out-Null; $ready = $true } catch {}
-    if (-not $ready) { Start-Process -FilePath 'ollama' -ArgumentList 'serve' -WindowStyle Hidden }
-    for ($attempt = 0; $attempt -lt 30; $attempt++) {
-        try { Invoke-RestMethod 'http://127.0.0.1:11434/api/tags' -TimeoutSec 2 | Out-Null; $ready = $true; break } catch { Start-Sleep -Seconds 1 }
-    }
-    if ($ready) { & ollama pull qwen3:0.6b }
-} else {
-    Write-Host 'Install Ollama, then run: ollama pull qwen3:0.6b'
-    Start-Process 'https://ollama.com/download/windows'
+    Write-Host 'Downloading the Pybe desktop application (Python is included)...'
+    Invoke-WebRequest -UseBasicParsing "$release/Pybe-PA-Windows-x64.exe" -OutFile "$temp\Pybe-PA.exe"
+    Invoke-WebRequest -UseBasicParsing "$release/Pybe-PA-Windows-x64.exe.sha256" -OutFile "$temp\checksum.txt"
+    $expected = ((Get-Content "$temp\checksum.txt" -Raw).Trim() -split '\s+')[0]
+    $actual = (Get-FileHash "$temp\Pybe-PA.exe" -Algorithm SHA256).Hash
+    if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $actual -ine $expected) { throw 'Download checksum mismatch. Please retry the installation.' }
+    New-Item -ItemType Directory -Path $dest | Out-Null
+    Move-Item "$temp\Pybe-PA.exe" "$dest\Pybe-PA.exe"
+} catch {
+    throw "Pybe installation failed: $($_.Exception.Message). Check the desktop-preview release at https://github.com/DOVEPCDIABLE/Pybe-PA/releases ."
+} finally {
+    Remove-Item -Recurse -Force $temp
 }
-Write-Host "Installed to $dest. Launch again with scripts\launch-windows.cmd."
-& "$dest\scripts\launch-windows.cmd"
+try {
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut((Join-Path $desktop 'Pybe PA.lnk'))
+    $shortcut.TargetPath = "$dest\Pybe-PA.exe"
+    $shortcut.WorkingDirectory = $dest
+    $shortcut.Save()
+} catch { Write-Host 'Desktop shortcut could not be created. You can launch Pybe-PA.exe directly.' }
+Write-Host "Installed to $dest. Pybe will guide you through Ollama, Yogurt and local model setup."
+Start-Process "$dest\Pybe-PA.exe"

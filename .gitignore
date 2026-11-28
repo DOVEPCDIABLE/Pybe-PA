@@ -8,3 +8,4 @@ dist/
 .pybe/
 *.sqlite*
 .DS_Store
+*.spec

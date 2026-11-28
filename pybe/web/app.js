@@ -1,8 +1,10 @@
 'use strict';
 const $ = id => document.getElementById(id);
+const floating = new URLSearchParams(location.search).get('floating') === '1';
+if (floating) document.body.classList.add('floating');
 let token = location.hash.slice(1) || sessionStorage.getItem('pybe-token') || '';
 if (token) sessionStorage.setItem('pybe-token', token);
-history.replaceState(null, '', '/');
+history.replaceState(null, '', floating ? '/?floating=1' : '/');
 let state = {}, lastAnswer = '', pollTimer;
 function notice(message) { $('notice').textContent = message; }
 async function api(path, data) {
@@ -34,6 +36,8 @@ function list(id, items, collection, content) {
 }
 async function refresh() {
   state = await api('state');
+  $('float').classList.toggle('hidden', !state.desktop || floating);
+  $('mode-label').textContent = state.desktop ? (floating ? 'FLOATING ASSISTANT · ALWAYS ON TOP' : 'PYBE DESKTOP') : 'BROWSER MODE';
   $('model').value = state.config.model; $('folders').value = state.config.folders.join('\n');
   list('documents',state.documents,'documents',(el,item) => {el.textContent = item.title;});
   list('memories',state.memories,'memories',(el,item) => {el.textContent = item.body;});
@@ -73,5 +77,45 @@ $('connect').onclick = event => action(event.target,async()=>{
 });
 $('sync').onclick=event=>action(event.target,async()=>{const r=await api('outlook/sync',{});notice(`Imported ${r.events} events and ${r.messages} inbox previews. ${r.note}`);await refresh();});
 $('disconnect').onclick=event=>action(event.target,async()=>{clearTimeout(pollTimer);await api('outlook/disconnect',{});$('login').textContent='Disconnected.';notice('Outlook disconnected. Delete imported items in Knowledge if needed.');});
-async function health(){const r=await api('health');$('health').textContent=r.ready?'● Local AI ready':r.ollama?'○ Download or select your model':'○ Start Ollama to enable AI';}
+function setupButton(label, path, name) {
+  const button=document.createElement('button'); button.textContent=label;
+  button.onclick=()=>action(button,async()=>{const result=await api(path,{name});notice(result.note || (path.endsWith('download')?'Official download page opened. Install the app, then recheck.':'Working…'));await health();});
+  return button;
+}
+async function health(){
+  const r=await api('health');
+  $('health').textContent=r.ready?'● Local AI ready':r.ollama?'○ Local model needed':'○ Ollama is not running';
+  $('dependencies').replaceChildren();
+  const items=[
+    {name:'ollama',title:'Ollama',status:r.apps.ollama.running?'Running locally':r.apps.ollama.installed?'Installed · not running':'Not detected',ready:r.apps.ollama.running},
+    {name:'yogurt',title:'Yogurt meetings',status:r.apps.yogurt.connected?'Local connection reachable · confirm read access below':r.apps.yogurt.installed?'Installed · open Yogurt and enable Settings → AI apps':'Not detected',ready:r.apps.yogurt.connected}
+  ];
+  for(const item of items){
+    const row=document.createElement('div'); row.className='dependency';
+    const text=document.createElement('div'), title=document.createElement('strong'), status=document.createElement('p');
+    title.textContent=(item.ready?'● ':'○ ')+item.title;status.textContent=item.status;text.append(title,status);row.append(text);
+    const buttons=document.createElement('div'); buttons.className='actions';
+    if(!item.ready && r.apps[item.name].installed) buttons.append(setupButton('Start / open','dependencies/start',item.name));
+    buttons.append(setupButton('Download','dependencies/download',item.name));row.append(buttons);$('dependencies').append(row);
+  }
+  const model=document.createElement('div');model.className='dependency';
+  const label=document.createElement('div');label.textContent=(r.ready?'● ':'○ ')+'Local model · '+state.config.model;model.append(label);
+  if(!r.ready && r.ollama){const button=setupButton('Download model','dependencies/model');button.disabled=r.model_download.status==='downloading';model.append(button);}
+  $('dependencies').append(model);
+  if(r.apps.webview2.required && !r.apps.webview2.available){
+    const row=document.createElement('div');row.className='dependency';const text=document.createElement('p');text.textContent='Microsoft WebView2 Runtime is missing. It is required for desktop windows.';row.append(text,setupButton('Download WebView2','dependencies/download','webview2'));$('dependencies').append(row);
+  }
+  $('download-status').textContent=r.model_download.status==='downloading'?'Downloading '+r.model_download.model+'… Keep Pybe open. This can take several minutes.':r.model_download.status==='failed'?r.model_download.error:r.model_download.status==='complete'?'Model download complete.':'';
+  $('setup').classList.toggle('all-ready',r.ready && r.apps.yogurt.connected);
+}
+$('recheck').onclick=event=>action(event.target,async()=>{await health();notice('App checks refreshed.');});
+$('float').onclick=event=>action(event.target,async()=>{await api('desktop/floating',{});});
+$('yogurt-start').onclick=event=>action(event.target,async()=>{const r=await api('dependencies/start',{name:'yogurt'});notice(r.note);});
+$('yogurt-list').onclick=event=>action(event.target,async()=>{
+  const r=await api('yogurt/list',{});$('yogurt-meeting').replaceChildren();
+  for(const meeting of r.meetings){const option=document.createElement('option');option.value=meeting.id;option.textContent=meeting.title || 'Untitled meeting';$('yogurt-meeting').append(option);}
+  notice(r.meetings.length?'Yogurt connected. Choose a meeting to import.':'Yogurt connected. No meetings found yet.');await health();
+});
+$('yogurt-import').onclick=event=>action(event.target,async()=>{const r=await api('yogurt/import',{id:$('yogurt-meeting').value});notice('Imported '+(r.title || 'meeting')+' into Knowledge.');await refresh();});
+setInterval(()=>health().catch(()=>{}),15000);
 (async()=>{try{await refresh();await health();}catch(error){notice(error.message);}})();

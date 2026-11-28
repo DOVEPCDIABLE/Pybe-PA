@@ -1,104 +1,141 @@
 # Pybe PA
 
-**A personal assistant on your computer. Local at heart. Connected by choice.**
+**Your local desktop personal assistant — Windows and Mac, with a floating companion.**
 
-Pybe brings local Ollama agents, your documents, Yogurt meeting exports, saved preferences and optional Outlook context into one browser workspace on Windows and macOS. Free, open source, no AI subscription or cloud AI key required.
+Pybe connects local Ollama agents, Yogurt meetings, selected files, saved preferences and optional Outlook context. Free and open source. No cloud AI key or AI subscription required.
 
-> Version 0.1: working local assistant and text workflows. It drafts answers and plans. Desktop clicking, background observation, sending email, live Yogurt MCP and unattended automation are future work.
+## Download the desktop app
 
-## Install from GitHub
+[Download Windows EXE or Apple Silicon Mac app](https://github.com/DOVEPCDIABLE/Pybe-PA/releases/tag/desktop-preview).
 
-Install **Python 3.9+** first ([Windows](https://www.python.org/downloads/windows/), [Mac](https://www.python.org/downloads/macos/)). On Windows include the Python launcher. Install [Ollama](https://ollama.com/download) for local AI. The scripts download this repository, prepare a small local model when Ollama is available, and open the app. Initial source/model downloads need internet; inference runs offline afterwards.
+- **Windows x64:** download `Pybe-PA-Windows-x64.exe` and open it. Python is bundled. Microsoft WebView2 Runtime is required; Pybe prompts with the official download page if it is missing.
+- **Apple Silicon Mac:** unzip `Pybe-PA-macOS-arm64.zip` and move `Pybe-PA.app` into Applications. Python is bundled. Use macOS 14.4+ for Yogurt compatibility.
+- Preview builds are unsigned and not notarized. Your OS may require approval before opening them. Pybe does not disable OS protections.
 
-**Mac — Terminal:**
+The desktop window uses the system web renderer inside the app. It does not open a browser for the assistant. Download links open the official supplier's page in your browser.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/DOVEPCDIABLE/Pybe-PA/main/scripts/install-mac.sh | bash
-```
+### One-command installation
 
-**Windows — PowerShell:**
+**Windows PowerShell — downloads the native EXE, verifies its published SHA-256, and creates a desktop shortcut. No Python installation needed:**
 
 ```powershell
 irm https://raw.githubusercontent.com/DOVEPCDIABLE/Pybe-PA/main/scripts/install-windows.ps1 | iex
 ```
 
-These commands execute this repository's installer. You can download and read the scripts first. They install Pybe to `~/Pybe-PA`; they open the official Ollama download page if Ollama is absent. Python and Ollama installation may require OS interaction. They never overwrite an existing install directory. Set `PYBE_INSTALL_DIR` to select a different destination.
+**Mac Terminal — source install with a dedicated desktop environment (Python 3.9+ required):**
 
-Launch again by double-clicking `scripts/launch-mac.command` or `scripts/launch-windows.cmd`. The private URL opens automatically. Keep the terminal open; Ctrl+C stops the server. No administrator access is needed for Pybe.
+```bash
+curl -fsSL https://raw.githubusercontent.com/DOVEPCDIABLE/Pybe-PA/main/scripts/install-mac.sh | bash
+```
 
-**Manual / developer installation:**
+The commands execute this repository's scripts; you can download and inspect them first. They install into `~/Pybe-PA` and refuse to overwrite an existing folder. Set `PYBE_INSTALL_DIR` for a different destination. The Mac source installer downloads desktop dependencies, then opens a native window. Double-click `scripts/launch-mac.command` to launch it again. The Windows EXE installer needs an available `desktop-preview` release; it reports a download failure if the first build is still running.
+
+## First-run setup
+
+Pybe opens **Your assistant's essentials** automatically, checks dependencies at launch and every 15 seconds, and provides a Recheck button.
+
+| Component | What Pybe checks | What you can do |
+|---|---|---|
+| Ollama | Known installation paths / CLI, then the local API | Download from Ollama, start an installed copy, or recheck |
+| Local model | Selected model is present in Ollama's model list | Download the selected model inside Pybe; status updates while downloading |
+| Yogurt | Known installation paths and its local MCP connection | Download, open, enable AI-app access, then connect |
+| WebView2 on Windows | Installed runtime registration | Native startup prompts for the official Microsoft download if missing |
+| Desktop support in a source install | `pywebview` availability | Install the desktop extra using the command below |
+
+Custom app locations may not be detected. Install into the supplier's normal location; Ollama's running API and Yogurt's running local endpoint can also establish availability. Pybe distinguishes an installed app from a working connection. A downloaded model is required for offline AI. Installation and model downloads need internet.
+
+Ollama is required for AI replies. Yogurt is required for recording and direct meeting import; the rest of Pybe remains usable without it. Outlook is optional. Pybe opens download pages and starts installed apps only when you press their buttons; it does not silently install external software or record meetings.
+
+## Floating assistant
+
+In the native main window choose **Float assistant ↗**. A compact, movable, resizable, always-on-top window opens beside your other work. It supports agent requests and pasted meeting text and shares settings, knowledge, preferences and history with the main window. Repeated clicks focus the existing floating window. Close it independently; closing the main app closes its floating window and stops the local server.
+
+Start with both windows from source using `python -m pybe --floating`. Always-on-top behaviour is controlled by the operating system.
+
+## Connect Yogurt directly
+
+1. Install and open [Yogurt](https://github.com/FrigadeHQ/yogurt/releases/latest) using the setup card.
+2. In **Yogurt → Settings → AI apps**, enable access. You do not need to enable permission for AI apps to make changes.
+3. In **Pybe → Connections → Yogurt**, choose **Connect & list meetings**.
+4. Select a meeting and choose **Import selected meeting**. Pybe reads its notes, summary, calendar context and transcript into local Knowledge. Reimporting updates that same meeting rather than creating a duplicate.
+5. Ask the Meeting agent about that meeting, or use **Workflow: meeting → plan**. For precise coverage, paste a full transcript as supporting text; reference retrieval otherwise selects matching excerpts.
+
+Pybe uses Yogurt's local MCP socket on Mac/Linux and its named pipe on Windows. Only `list_meetings`, `get_meeting` and `get_transcript` are exposed by this connector. It never starts recording or changes meetings. Listing is limited to the latest 20 meetings; import is selected by you and limited to 200,000 characters. A reachability check uses initialization/ping without reading meeting content; listing confirms whether Yogurt grants access. Older incompatible Yogurt versions can still use Markdown export/import.
+
+Imported meeting copies remain in Pybe until deleted, including after Yogurt access is switched off. The connector does not continuously mirror recordings, deleted meetings or subsequent edits. No private meeting data is included in this repository or build tests.
+
+## Files, memory and workflows
+
+- Add specific project or export folders in **Connections**, save, then choose **Index selected folders** in Knowledge.
+- Import UTF-8 text, Markdown, CSV, JSON, ICS or log files. PDF/DOCX parsing and OCR are not included.
+- Choose everyday assistance, meeting minutes, document questions or planning. The agents are specialist prompts using your selected Ollama model.
+- Run **meeting → plan** or **documents → plan** to pass output between agents. Each step is visible.
+- Save preferences in **Personal memory**. This is explicit learning through saved context, not model fine-tuning or background PC observation.
+- Review generated details and download answers as Markdown. The model cannot send mail, execute shell commands, click your PC or modify source files.
+
+Retrieval is keyword-ranked and supplies up to four matching text excerpts with source titles. Indexing is read-only, excludes hidden files and symlinks, and limits each pass to 1,000 candidate text files / 200 KB per file. Reindex after source files change. Removing an allowed folder deletes its indexed documents. Deleting a document alone does not prevent it returning on a later index while its source folder remains connected.
+
+## Optional Outlook connection
+
+Local AI and Yogurt do not require a Microsoft account. Outlook imports need your own public-client application registration and user sign-in:
+
+1. Register an application in [Microsoft Entra](https://entra.microsoft.com/). Select the account audience you need; use organizational and personal accounts for both work/school and Outlook.com support.
+2. Enable **Allow public client flows** under Authentication.
+3. Add delegated Graph permissions **Mail.Read** and **Calendars.Read**. Your organization may require admin consent or block device-code sign-in.
+4. Paste the client ID into Pybe Connections, choose **Connect Outlook**, and complete Microsoft's device-code sign-in.
+5. Choose **Import calendar & inbox**: up to 50 events for the next seven days and 20 recent inbox previews. No mail/calendar writes or attachment downloads.
+
+Tokens remain in memory until disconnect, expiry or app exit. No refresh tokens are requested. Imported snapshots remain until deleted; moved/deleted items are not automatically purged. Delete prior imports before switching accounts, because account-separated storage is not implemented. Authenticated Outlook behaviour requires testing with your account.
+
+## Developer setup and explicit browser mode
 
 ```bash
 git clone https://github.com/DOVEPCDIABLE/Pybe-PA.git
 cd Pybe-PA
-ollama pull qwen3:0.6b
-python3 -m pybe
+python3 -m venv .venv
+.venv/bin/python -m pip install '.[desktop]'
+.venv/bin/python -m pybe
 ```
 
-Use `py -3 -m pybe` on Windows. Start Ollama first. Optional: `python3 -m pip install .` adds the `pybe` command. Pybe itself has no runtime Python dependencies.
+On Windows use `py -3 -m venv .venv`, then `.venv\Scripts\python.exe -m pip install ".[desktop]"` and `.venv\Scripts\python.exe -m pybe`. A Windows source bootstrap is also available as `scripts/install-windows-source.ps1`.
 
-## Your first workflow
+Default launch is native desktop. Desktop dependencies missing? Pybe reports that explicitly. **Browser mode is opt-in:** `python -m pybe --browser`. `--no-browser` starts a headless local server and prints its private URL. `--port` selects a port; the default chooses a free loopback port.
 
-1. Open **Connections** and confirm your model. `qwen3:0.6b` is a lightweight starting point; larger local models may give better answers if your hardware supports them.
-2. Add specific project or export folders, one absolute path per line. Save, then choose **Index selected folders** in Knowledge.
-3. Record your meeting in [Yogurt](https://github.com/FrigadeHQ/yogurt/releases). Export notes/transcripts as Markdown. Import the export into Knowledge or paste it into supporting text in the workspace.
-4. Select **Workflow: meeting → plan**, ask for follow-up actions, and add the transcript as supporting text for reliable coverage of that meeting.
-5. Review the output and save it as Markdown. Missing owners and deadlines should be marked unspecified; always check generated details.
-6. Save useful preferences in **Personal memory**. They apply to future requests and can be deleted.
+## Build the EXE / Mac app
 
-## What works
+Build on the target OS with Python 3.12:
 
-| Capability | v0.1 behaviour |
-|---|---|
-| Local agents | Everyday assistance, meeting minutes, document questions and planning via local Ollama |
-| Workflows | Meeting → plan and documents → plan; each step's output is visible |
-| Knowledge | Manual import and bounded keyword-ranked text excerpts; source titles attached |
-| File access | Read-only indexing of selected folders; `.txt`, `.md`, `.csv`, `.json`, `.ics`, `.log` |
-| Personal learning | Explicit saved preferences, searchable reference documents and saved outputs; no model fine-tuning or automatic observation |
-| Meetings | Yogurt export import on Windows/Mac; recording remains in Yogurt |
-| Outlook online | Optional device-code sign-in; import calendar events and inbox previews using Microsoft Graph |
-| Exports | Download generated results as Markdown |
+```bash
+python -m pip install '.[desktop,build]'
+python scripts/build-desktop.py
+```
 
-**Limits:** no PDF/DOCX parsing, OCR, full-disk indexing, semantic embeddings, web search, shell execution, desktop control or email sending. Knowledge retrieval selects up to four matching excerpts rather than reading every document. Agents are specialist prompts using the same selected model. Workflows are user-triggered sequences, not a scheduler. File changes require reindexing; imports are snapshots. Limit: 1,000 candidate text files per index, 200 KB per file. Use small focused folders.
+Windows output: `dist/Pybe-PA.exe` (single file, no console). Mac output: `dist/Pybe-PA.app`. These include Python, the UI and desktop dependencies; Ollama models and Yogurt remain separate downloads.
 
-## Outlook setup
+[Desktop build CI](https://github.com/DOVEPCDIABLE/Pybe-PA/actions/workflows/desktop.yml) builds Windows x64 and Apple Silicon Mac artifacts, runs an offline packaged-app smoke check, publishes checksums, and uploads both to the `desktop-preview` prerelease after both succeed. Source tests also run on Windows, Mac and Linux with Python 3.9/3.12. Build/smoke success does not establish GUI behaviour on every user's computer.
 
-Outlook is optional. Local AI does not require a Microsoft account.
+```bash
+python -m unittest discover -s tests -v
+python -m pybe --self-check
+```
 
-1. In [Microsoft Entra app registrations](https://entra.microsoft.com/), create an application for your account audience. Use **accounts in any organizational directory and personal Microsoft accounts** if you want both Outlook.com and work/school support.
-2. Under Authentication, enable **Allow public client flows**. This uses the device code flow; no client secret is needed.
-3. Add delegated Microsoft Graph permissions **Mail.Read** and **Calendars.Read**. Your organization may require admin consent or block device-code sign-in.
-4. Paste the application's client ID into Pybe Connections and choose **Connect Outlook**. Visit Microsoft's verification page shown in the sign-in message and enter the code. Pybe polls until sign-in completes or expires.
-5. Choose **Import calendar & inbox**. It imports up to 50 events over the next seven days and the latest 20 inbox message previews. No full messages or attachments are fetched.
-
-Tokens stay in process memory and disappear on disconnect/restart. No refresh tokens are requested; sign in again after expiry. Imported data remains in Knowledge until deleted, including after disconnect. Reimports update matching IDs; older, moved or deleted Outlook items are not automatically removed. Multiple-account separation is not implemented: delete old imported documents before switching accounts.
+The self-check requires desktop dependencies and checks packaged imports, local storage and bundled UI resources without opening a window or reading personal data.
 
 ## Storage and privacy
 
-The app listens only on `127.0.0.1:8765`. A random per-launch token protects API calls, with Host/Origin checks. Open the full private URL printed in the terminal; it is stored in that browser tab's session storage. Do not share it or expose this service through a tunnel or public proxy.
+Configuration, documents, preferences and runs live in `~/.pybe` (Windows `%USERPROFILE%\.pybe`). Set `PYBE_HOME` to change the location. Storage is plain-text SQLite/config protected by your OS account and disk security. Back up this directory if needed. Imported text may appear in saved runs: delete those separately if you remove knowledge. SQLite deletion is logical, not secure erasure.
 
-Configuration and SQLite data live in `~/.pybe` (Windows: `%USERPROFILE%\.pybe`). Set `PYBE_HOME` to change the location. Documents, preferences and runs are stored locally in plain text; OS account and disk security protect them. Back up this directory if needed. Source folder files are never modified. Deleting a document removes its indexed copy; it can return on the next index if its folder is still connected. Removing a folder deletes its indexed documents immediately. Deleting preferences or documents does not remove text already present in saved runs: delete those runs separately. SQLite deletion is logical, not secure erasure.
+An internal server listens only on `127.0.0.1` with a random per-launch API token and Host/Origin checks. The native renderer uses this server inside its window. Do not share a browser-mode launch URL or expose the service through a tunnel. The native UI has no general shell bridge. Download/start actions use a fixed application allowlist.
 
-AI requests go only to `127.0.0.1:11434`; there is no cloud AI fallback. Outlook requests occur only when you connect/import. Installation and model downloads use the internet. No telemetry, remote fonts or CDN scripts. Untrusted documents are treated as reference material, and the model has no executable tools.
+AI requests go only to `127.0.0.1:11434`; there is no cloud AI fallback. Yogurt reads remain local. Outlook requests occur when you connect/import. No telemetry, remote fonts or CDN scripts. To uninstall, remove the Pybe application; remove `~/.pybe` separately only if you intend to erase saved data. Ollama, Yogurt and their models remain independent.
 
-## Architecture and roadmap
-
-See [the installation and assistant flow](docs/FLOW.md). Pybe orchestrates components rather than bundling or rebranding them. Ollama and Yogurt have their own licenses and model downloads.
-
-Next milestones: native Yogurt MCP connector, optional local speech input, additional file parsers, configurable workflows, reviewed desktop actions and a signed desktop installer. These are plans, not current features.
-
-## Validation
-
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-CI runs the tests on Windows, macOS and Ubuntu with Python 3.9 and 3.12. Tests mock model calls; run the app against your downloaded model for an inference check. Native installer and Outlook authentication validation depend on an actual Windows/Mac environment and Microsoft account respectively.
+See [the assistant flow](docs/FLOW.md). Future work includes reviewed desktop actions, speech input, additional document formats and configurable scheduling.
 
 ## Upstream references
 
-- [Ollama chat API](https://docs.ollama.com/api/chat)
-- [Yogurt: downloads, exports and local meeting processing](https://github.com/FrigadeHQ/yogurt)
+- [Ollama local API](https://docs.ollama.com/api/chat)
+- [Yogurt source, downloads and AI-app access](https://github.com/FrigadeHQ/yogurt)
+- [pywebview native windows](https://pywebview.flowrl.com/api/)
 - [Microsoft device authorization flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)
 
-MIT license. Contributions welcome.
+MIT license. Ollama, Yogurt, desktop dependencies and individual models retain their own licenses.

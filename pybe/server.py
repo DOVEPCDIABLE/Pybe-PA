@@ -4,10 +4,13 @@ import json
 import secrets
 import threading
 import urllib.error
+from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .core import Assistant, request_json
 from .outlook import Outlook
+from .dependencies import Dependencies
+from .yogurt import Yogurt
 
 
 class Server(ThreadingHTTPServer):
@@ -16,6 +19,8 @@ class Server(ThreadingHTTPServer):
     def __init__(self, port=8765, home=None):
         self.assistant = Assistant(home)
         self.outlook = Outlook()
+        self.dependencies = Dependencies(self.assistant)
+        self.desktop_action = None
         self.token = secrets.token_urlsafe(32)
         self.mutation_lock = threading.Lock()
         super().__init__(("127.0.0.1", port), Handler)
@@ -57,16 +62,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/state":
             data = self.server.assistant.state()
             data["outlook_connected"] = bool(self.server.outlook.token)
+            data["desktop"] = self.server.desktop_action is not None
             self.send(200, data)
         elif self.path == "/api/health":
-            try:
-                tags = request_json("http://127.0.0.1:11434/api/tags", timeout=3)
-                models = [m["name"] for m in tags.get("models", [])]
-                self.send(200, {"ollama": True, "models": models, "ready": self.server.assistant.config["model"] in models})
-            except (OSError, ValueError):
-                self.send(200, {"ollama": False, "models": [], "ready": False})
-        elif self.path in {"/", "/app.js", "/style.css"}:
-            name = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css"}[self.path]
+            self.send(200, self.server.dependencies.status())
+        elif urlsplit(self.path).path in {"/", "/app.js", "/style.css"}:
+            name = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css"}[urlsplit(self.path).path]
             mime = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "style.css": "text/css; charset=utf-8"}[name]
             self.send(200, (Path(__file__).parent / "web" / name).read_bytes(), mime)
         else:
@@ -101,6 +102,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch(self, data):
         app = self.server.assistant
+        if self.path == "/api/dependencies/download":
+            return self.server.dependencies.open_download(data['name'])
+        if self.path == "/api/dependencies/start":
+            return self.server.dependencies.start(data['name'])
+        if self.path == "/api/dependencies/model":
+            return self.server.dependencies.pull_model()
+        if self.path == "/api/desktop/floating":
+            if not self.server.desktop_action:
+                raise ValueError('Launch Pybe in desktop mode to use floating windows.')
+            return self.server.desktop_action()
+        if self.path == "/api/yogurt/list":
+            try:
+                with Yogurt() as client:
+                    return {'meetings': client.meetings()}
+            except (OSError, ImportError):
+                raise ValueError('Open Yogurt and enable Settings → AI apps. Windows source installs also need the desktop dependencies.') from None
+        if self.path == "/api/yogurt/import":
+            try:
+                with Yogurt() as client:
+                    return client.import_meeting(app, data['id'])
+            except (OSError, ImportError):
+                raise ValueError('Yogurt is unavailable. Open it, enable Settings → AI apps and try again.') from None
         if self.path == "/api/run":
             return app.run(data["agent"], data["prompt"], data.get("text", ""))
         if self.path == "/api/workflow":

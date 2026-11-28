@@ -1,0 +1,75 @@
+name: Desktop builds
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: Pybe-PA-Windows-x64.exe
+          - os: macos-latest
+            asset: Pybe-PA-macOS-arm64.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ".[desktop,build]"
+      - run: python -m unittest discover -s tests -v
+      - run: python scripts/build-desktop.py
+      - name: Smoke-check Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath dist/Pybe-PA.exe -ArgumentList '--self-check' -PassThru
+          if (-not $process.WaitForExit(120000)) { Stop-Process -Id $process.Id; throw 'Desktop self-check timed out' }
+          if ($process.ExitCode -ne 0) { throw "Desktop self-check failed: $($process.ExitCode)" }
+      - name: Smoke-check Mac application
+        if: runner.os == 'macOS'
+        run: dist/Pybe-PA.app/Contents/MacOS/Pybe-PA --self-check
+      - name: Stage Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Copy-Item dist/Pybe-PA.exe dist/${{ matrix.asset }}
+          $hash = (Get-FileHash dist/${{ matrix.asset }} -Algorithm SHA256).Hash.ToLower()
+          "$hash  ${{ matrix.asset }}" | Out-File -Encoding ascii dist/${{ matrix.asset }}.sha256
+      - name: Stage Mac application
+        if: runner.os == 'macOS'
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent dist/Pybe-PA.app dist/${{ matrix.asset }}
+          cd dist && shasum -a 256 ${{ matrix.asset }} > ${{ matrix.asset }}.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: |
+            dist/${{ matrix.asset }}
+            dist/${{ matrix.asset }}.sha256
+          retention-days: 30
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Publish desktop preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          if ! gh release view desktop-preview >/dev/null 2>&1; then
+            gh release create desktop-preview --target "$COMMIT" --title "Pybe PA desktop preview" --prerelease --notes "Native Windows EXE and Apple Silicon Mac app. Unsigned preview builds. Ollama, Yogurt and Windows WebView2 are separate dependencies detected during setup. See README for installation."
+          fi
+          gh release upload desktop-preview release/* --clobber

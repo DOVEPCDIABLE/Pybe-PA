@@ -14,18 +14,8 @@ mkdir "$ARCHIVE/source"
 unzip -q "$ARCHIVE/source.zip" -d "$ARCHIVE/source"
 mv "$ARCHIVE/source/Pybe-PA-main" "$DEST"
 chmod +x "$DEST/scripts/launch-mac.command"
-if ! command -v ollama >/dev/null; then
-  echo 'Install Ollama from https://ollama.com/download/mac, then run this app again.'
-  open https://ollama.com/download/mac
-else
-  echo 'Preparing the local model. This may download several hundred MB.'
-  open -a Ollama || true
-  READY=0
-  for attempt in {1..30}; do
-    if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then READY=1; break; fi
-    sleep 1
-  done
-  if [ "$READY" = 1 ]; then ollama pull qwen3:0.6b || echo 'Model download failed. Retry: ollama pull qwen3:0.6b'; fi
-fi
+python3 -m venv "$DEST/.venv"
+"$DEST/.venv/bin/python" -m pip install "$DEST[desktop]"
+echo 'Pybe will check Ollama, Yogurt and the local model in its setup window.'
 printf '\nInstalled to %s\nLaunch again: %s/scripts/launch-mac.command\n' "$DEST" "$DEST"
 exec "$DEST/scripts/launch-mac.command"
