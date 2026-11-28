@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pybe-pa"
+version = "0.1.0"
+description = "Your local-first personal assistant for Windows and macOS"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+dependencies = []
+
+[project.scripts]
+pybe = "pybe.__main__:main"
+
+[tool.setuptools.package-data]
+pybe = ["web/*"]
