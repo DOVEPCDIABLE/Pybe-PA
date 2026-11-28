@@ -1,4 +1,5 @@
 """Local storage, bounded document retrieval, and specialist Ollama agents."""
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -44,8 +45,14 @@ class Assistant:
                 CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, agent TEXT, prompt TEXT, answer TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
             ''')
 
+    @contextmanager
     def connect(self):
-        return sqlite3.connect(str(self.db))
+        connection = sqlite3.connect(str(self.db))
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
 
     def settings(self, model, folders):
         if not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,100}", model) or ":cloud" in model or "/" in model:
